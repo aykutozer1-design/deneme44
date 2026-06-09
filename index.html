@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pisiciler - Canlı Skor</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root { --royal: #f4b400; --princess: #a142f4; --card-bg: rgba(255, 255, 255, 0.98); }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); background-attachment: fixed; margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; color: #333; }
+        .container { max-width: 850px; width: 100%; background: var(--card-bg); padding: 15px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); box-sizing: border-box; }
+        h1 { text-align: center; color: #1e293b; cursor: pointer; font-size: 1.6rem; margin: 10px 0 20px 0; font-weight: 800; display: flex; justify-content: center; align-items: center; gap: 8px; }
+        .header-stats { display: flex; gap: 10px; margin-bottom: 20px; width: 100%; }
+        .stat-card { flex: 1; padding: 12px; border-radius: 12px; background: white; border: 1px solid #e2e8f0; text-align: center; min-height: 65px; }
+        .stat-value { font-size: 0.95rem; font-weight: 700; display: block; margin-top: 5px; }
+        .table-wrapper { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; min-width: 350px; }
+        th { padding: 10px 5px; color: #64748b; font-size: 0.6rem; text-transform: uppercase; border-bottom: 2px solid #f1f5f9; text-align: center; }
+        td { padding: 12px 5px; border-bottom: 1px solid #f1f5f9; text-align: center; font-size: 0.85rem; }
+        
+        /* UNVAN BADGELERI */
+        .status-badge { padding: 4px 8px; border-radius: 6px; font-size: 9px; font-weight: 800; color: white; display: inline-block; }
+        .badge-prenses { background: var(--princess); }
+        .badge-kral { background: var(--royal); }
+
+        @keyframes neon-glow {
+            0% { box-shadow: 0 0 5px #ff00ea, 0 0 10px #ff00ea; text-shadow: 0 0 5px #fff; }
+            50% { box-shadow: 0 0 15px #ff00ea, 0 0 25px #ff00ea; text-shadow: 0 0 10px #fff; }
+            100% { box-shadow: 0 0 5px #ff00ea, 0 0 10px #ff00ea; text-shadow: 0 0 5px #fff; }
+        }
+        .badge-duble { background: #000 !important; color: #ff00ea !important; border: 1px solid #ff00ea; animation: neon-glow 1.5s infinite alternate; padding: 4px 10px; letter-spacing: 1px; }
+
+        @keyframes dilber-glow {
+            0% { background: #ff0055; box-shadow: 0 0 8px #ff0055, 0 0 15px #ff0055; color: #fff; }
+            33% { background: #00ffcc; box-shadow: 0 0 12px #00ffcc, 0 0 20px #00ffcc; color: #000; }
+            66% { background: #ffcc00; box-shadow: 0 0 8px #ffcc00, 0 0 15px #ffcc00; color: #000; }
+            100% { background: #ff00ff; box-shadow: 0 0 15px #ff00ff, 0 0 25px #ff00ff; color: #fff; }
+        }
+        .badge-dilber { animation: dilber-glow 0.6s infinite alternate; padding: 4px 10px; font-weight: 900; letter-spacing: 1.5px; border: 1px solid #fff; }
+
+        .info-box { margin-top: 20px; padding: 15px; background: #f8fafc; border-radius: 12px; border-left: 4px solid #3b82f6; font-size: 0.8rem; line-height: 1.5; }
+        .admin-only { display: none; margin-top: 20px; padding: 15px; background: #f1f5f9; border-radius: 12px; }
+        
+        /* MOBİLDE ASLA BOZULMAYAN FLEX GRID SİSTEMİ */
+        .setup-flex { display: flex; flex-direction: column; gap: 10px; }
+        .parti-box { background: white; padding: 10px; border-radius: 8px; border: 1px solid #ddd; }
+        .parti-grid { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+        .parti-grid select { width: 48%; flex-grow: 1; padding: 8px; font-size: 12px; box-sizing: border-box; }
+
+        .admin-section-title { font-size: 0.9rem; font-weight: 700; color: #1e293b; margin: 15px 0 5px 0; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
+        
+        .unvan-flex { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+        .unvan-card { background: white; padding: 8px; border-radius: 8px; border: 1px solid #e2e8f0; width: 48%; flex-grow: 1; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; }
+        .unvan-card label { font-size: 0.75rem; font-weight: 600; color: #475569; }
+        .unvan-card select { padding: 5px; font-size: 0.75rem; border-radius: 4px; border: 1px solid #cbd5e1; width: 100%; }
+        
+        .save-btn { background: #10b981; color: white; border: none; padding: 15px; border-radius: 10px; font-weight: 700; width: 100%; margin-top: 15px; cursor: pointer; font-size: 14px; }
+        .undo-btn { background: #64748b; color: white; border: none; padding: 10px; border-radius: 10px; font-weight: 600; width: 100%; margin-top: 10px; cursor: pointer; font-size: 12px; }
+        @media (min-width: 600px) { .setup-flex { flex-direction: row; } .parti-box { flex: 1; } .unvan-card { width: 15%; } h1 { font-size: 2.2rem; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 onclick="askAdmin()">♥️ Pisiciler ♠️</h1>
+    
+    <div class="header-stats">
+        <div class="stat-card" style="border-top: 4px solid var(--royal);"><b>MEVCUT KRAL</b><span id="currentKral" class="stat-value" style="color:var(--royal);">-</span></div>
+        <div class="stat-card" style="border-top: 4px solid var(--princess);"><b>MEVCUT PRENSESLER</b><span id="currentPrensesList" class="stat-value" style="color:var(--princess);">-</span></div>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Oyuncu</th>
+                    <th>Puan</th>
+                    <th>Kral<br>Sayı</th>
+                    <th>Prenses<br>Sayı</th>
+                    <th>Durum</th>
+                </tr>
+            </thead>
+            <tbody id="leaderboard"></tbody>
+        </table>
+    </div>
+
+    <div class="info-box">
+        <b>Puan Sistemi:</b> 1: +2 | 2: +1 | 3: -1 | 4: -2 <br>
+        <b>Denge Kuralı:</b> P1 ve P2'de tam zıt denge oluşursa, P3 sonuncusu prenses olur ve diğerleri kurtulur.
+    </div>
+    
+    <div id="adminPanel" class="admin-only">
+        <div class="admin-section-title">1. MAÇ PARTİ SONUÇLARI</div>
+        <div class="setup-flex">
+            <div class="parti-box">
+                <b>Parti 1</b>
+                <div class="parti-grid">
+                    <select id="p1_r1"><option value="">1. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                    <select id="p1_r2"><option value="">2. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                    <select id="p1_r3"><option value="">3. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                    <select id="p1_r4"><option value="">4. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                </div>
+            </div>
+            <div class="parti-box">
+                <b>Parti 2</b>
+                <div class="parti-grid">
+                    <select id="p2_r1"><option value="">1. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                    <select id="p2_r2"><option value="">2. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                    <select id="p2_r3"><option value="">3. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                    <select id="p2_r4"><option value="">4. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                </div>
+            </div>
+            <div class="parti-box">
+                <b>Parti 3</b>
+                <div class="parti-grid">
+                    <select id="p3_r1"><option value="">1. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                    <select id="p3_r2"><option value="">2. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                    <select id="p3_r3"><option value="">3. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                    <select id="p3_r4"><option value="">4. Sıra</option><option value="Aykut">Aykut</option><option value="Cihan">Cihan</option><option value="Eser">Eser</option><option value="Mehmet">Mehmet</option><option value="Güngör">Güngör</option><option value="Ömer">Ömer</option></select>
+                </div>
+            </div>
+        </div>
+        
+        <div class="admin-section-title">2. GÜNCEL UNVAN SEÇİMLERİ</div>
+        <div class="unvan-flex">
+            <div class="unvan-card"><label>Aykut</label><select id="unvan_Aykut"><option value="NORMAL">Sivil</option><option value="PRENSES">Prenses</option><option value="DUBLE">Duble Prenses</option><option value="DILBER">Dilber</option><option value="KRAL">Kral</option></select></div>
+            <div class="unvan-card"><label>Cihan</label><select id="unvan_Cihan"><option value="NORMAL">Sivil</option><option value="PRENSES">Prenses</option><option value="DUBLE">Duble Prenses</option><option value="DILBER">Dilber</option><option value="KRAL">Kral</option></select></div>
+            <div class="unvan-card"><label>Eser</label><select id="unvan_Eser"><option value="NORMAL">Sivil</option><option value="PRENSES">Prenses</option><option value="DUBLE">Duble Prenses</option><option value="DILBER">Dilber</option><option value="KRAL">Kral</option></select></div>
+            <div class="unvan-card"><label>Mehmet</label><select id="unvan_Mehmet"><option value="NORMAL">Sivil</option><option value="PRENSES">Prenses</option><option value="DUBLE">Duble Prenses</option><option value="DILBER">Dilber</option><option value="KRAL">Kral</option></select></div>
+            <div class="unvan-card"><label>Güngör</label><select id="unvan_Güngör"><option value="NORMAL">Sivil</option><option value="PRENSES">Prenses</option><option value="DUBLE">Duble Prenses</option><option value="DILBER">Dilber</option><option value="KRAL">Kral</option></select></div>
+            <div class="unvan-card"><label>Ömer</label><select id="unvan_Ömer"><option value="NORMAL">Sivil</option><option value="PRENSES">Prenses</option><option value="DUBLE">Duble Prenses</option><option value="DILBER">Dilber</option><option value="KRAL">Kral</option></select></div>
+        </div>
+
+        <button class="save-btn" onclick="processGame()">Kaydet</button>
+        <button class="undo-btn" onclick="undoAction()">Son Kaydı Geri Al</button>
+        <button onclick="resetData()" style="background:none; color:red; font-size:10px; border:none; margin-top:10px; cursor:pointer; width:100%;">Tüm Verileri Sıfırla (Yeni Başlangıç)</button>
+    </div>
+</div>
+
+<script>
+    // FIREBASE YAPILANDIRMASI
+    const firebaseConfig = {
+        apiKey: "AIzaSyDwh3PrZQbmIvbOgB0cTVsxCNNGc4yaqn8",
+        authDomain: "pisiciler.firebaseapp.com",
+        databaseURL: "https://pisiciler-default-rtdb.firebaseio.com",
+        projectId: "pisiciler",
+        storageBucket: "pisiciler.firebasestorage.app",
+        messagingSenderId: "156887660775",
+        appId: "1:156887660775:web:19a99cdd43f857ad928a42"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    
+    // TERTEMİZ MOBİL UYUMLU YENİ VERİTABANI YOLU
+    const dbPath = 'pisiciler_yeni'; 
+    
+    // BAŞLANGIÇ PUANLARI VE SAYAÇLARIN KURALLARI
+    const defaultPlayersState = [
+        { name: "Eser", score: 10, totalKral: 1, totalPrenses: 0, status: "NORMAL" },
+        { name: "Mehmet", score: 7, totalKral: 1, totalPrenses: 3, status: "NORMAL" },
+        { name: "Cihan", score: -1, totalKral: 1, totalPrenses: 2, status: "NORMAL" },
+        { name: "Ömer", score: -2, totalKral: 0, totalPrenses: 0, status: "NORMAL" },
+        { name: "Güngör", score: -4, totalKral: 0, totalPrenses: 2, status: "NORMAL" },
+        { name: "Aykut", score: -10, totalKral: 0, totalPrenses: 3, status: "NORMAL" }
+    ];
+
+    let localState = null;
+
+    // CANLI VERİ DİNLEME VE ARAYÜZÜ ÇİZME
+    db.ref(dbPath).on('value', (snapshot) => {
+        localState = snapshot.val();
+        if(!localState || !localState.players) {
+            localState = {
+                players: JSON.parse(JSON.stringify(defaultPlayersState)),
+                history: []
+            };
+            db.ref(dbPath).set(localState);
+        }
+        renderUI(localState);
+    });
+
+    function renderUI(data) {
+        try {
+            const tbody = document.getElementById('leaderboard');
+            if(!tbody || !data || !data.players) return;
+            tbody.innerHTML = "";
+            
+            let sorted = JSON.parse(JSON.stringify(data.players));
+            sorted.sort((a, b) => b.score - a.score);
+            
+            let currentPrns = [];
+            let currentKrls = [];
+
+            sorted.forEach(p => {
+                let sTxt = `<span style="color:#cbd5e1; font-style:italic;">Sivil</span>`;
+                let rawStatus = p.status ? p.status.toUpperCase().trim() : "NORMAL";
+                
+                if(rawStatus === "DUBLE") {
+                    sTxt = `<span class="status-badge badge-duble">👑 DUBLE PRENSES 👑</span>`;
+                    currentPrns.push(`<span class="status-badge badge-duble" style="font-size:10px; margin-bottom:2px;">${p.name} (Duble 👸)</span>`);
+                } else if(rawStatus === "PRENSES") {
+                    sTxt = `<span class="status-badge badge-prenses">PRENSES</span>`;
+                    currentPrns.push(p.name + " (👸)");
+                } else if(rawStatus === "DILBER" || rawStatus === "DİLBER") {
+                    sTxt = `<span class="status-badge badge-dilber">💃 DİLBER 💃</span>`;
+                    currentPrns.push(`<span class="status-badge badge-dilber" style="font-size:10px; margin-bottom:2px;">${p.name} (Dilber 💃)</span>`);
+                } else if(rawStatus === "KRAL") {
+                    sTxt = `<span class="status-badge badge-kral">KRAL</span>`;
+                    currentKrls.push(p.name);
+                }
+                tbody.innerHTML += `<tr><td style="font-weight:600;">${p.name}</td><td><b>${p.score}</b></td><td>${p.totalKral}</td><td>${p.totalPrenses}</td><td>${sTxt}</td></tr>`;
+            });
+            
+            const kEl = document.getElementById('currentKral');
+            const pEl = document.getElementById('currentPrensesList');
+            if(kEl) kEl.innerText = currentKrls.length > 0 ? currentKrls.join(", ") : "-";
+            if(pEl) pEl.innerHTML = currentPrns.length > 0 ? currentPrns.join("<br>") : "-";
+        } catch(err) {
+            console.error("Arayüz çizim hatası:", err);
+        }
+    }
+
+    function askAdmin() {
+        if(prompt("Şifre:") === "1117") {
+            document.getElementById('adminPanel').style.display = 'block';
+        }
+    }
+
+    // PUANLAMA VE UNVAN HESAPLARI
+    function processGame() {
+        if(!localState) return alert("Veri henüz yüklenemedi, lütfen bekleyin.");
+
+        let res = {1:[], 2:[], 3:[]};
+        let set = new Set();
+        try {
+            for(let p=1; p<=3; p++) {
+                for(let r=1; r<=4; r++) {
+                    let v = document.getElementById(`p${p}_r${r}`).value;
+                    if(!v) throw new Error(`Parti ${p}, Sıra ${r} eksik!`);
+                    res[p].push(v); set.add(v);
+                }
+            }
+            if(set.size !== 4) throw new Error("Seçilen partilerde tam 4 farklı oyuncu olmalı!");
+        } catch(e) { return alert(e.message); }
+
+        // Geri alma geçmişi için yedeği kaydet
+        if (!localState.history) localState.history = [];
+        localState.history.push(JSON.parse(JSON.stringify({players: localState.players})));
+
+        let players = Array.from(set);
+        let perf = {}; players.forEach(n => perf[n] = { pts: 0 });
+
+        // Standart parti puan matematiği
+        for(let p=1; p<=3; p++) {
+            perf[res[p][0]].pts += 2; 
+            perf[res[p][1]].pts += 1;
+            perf[res[p][2]].pts -= 1; 
+            perf[res[p][3]].pts -= 2;
+        }
+
+        // Değişiklikleri ana listeye işle
+        localState.players.forEach(p => {
+            if(set.has(p.name)) {
+                p.score += perf[p.name].pts;
+            }
+
+            const unvanEl = document.getElementById(`unvan_${p.name}`);
+            if(unvanEl) {
+                let selectedUnvan = unvanEl.value;
+                p.status = selectedUnvan;
+
+                let checkTxt = selectedUnvan.toUpperCase().trim();
+                if(checkTxt === "PRENSES" || checkTxt === "DUBLE" || checkTxt === "DILBER") {
+                    p.totalPrenses += 1;
+                } else if(checkTxt === "KRAL") {
+                    p.totalKral += 1;
+                }
+            }
+        });
+
+        // Veriyi Firebase'e gönder
+        db.ref(dbPath).set(localState).then(() => {
+            alert("Tüm skorlar ve yeni unvanlar başarıyla kaydedildi!");
+        }).catch((error) => {
+            alert("Firebase Yazma Hatası: " + error.message);
+        });
+    }
+
+    function undoAction() {
+        if(!localState.history || localState.history.length === 0) return alert("Geri alınacak geçmiş işlem bulunamadı!");
+        let lastHistory = localState.history.pop();
+        localState.players = lastHistory.players;
+        db.ref(dbPath).set(localState).then(() => alert("Son girilen el başarıyla geri alındı!"));
+    }
+
+    function resetData() { 
+        if(confirm("Tüm veriler baştaki orijinal puanlara sıfırlanacak. Emin misiniz?")) {
+            const newState = {
+                players: JSON.parse(JSON.stringify(defaultPlayersState)),
+                history: []
+            };
+            db.ref(dbPath).set(newState).then(() => {
+                alert("Veritabanı sıfırlandı!");
+            });
+        } 
+    }
+</script>
+</body>
+</html>
